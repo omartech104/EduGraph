@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduGraph | University Management</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --bg: #f9fafb;
+            --card: #ffffff;
+            --text: #111827;
+        }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { padding: 10px 20px; border: none; background: #e5e7eb; cursor: pointer; border-radius: 6px; font-weight: 600; }
+        .tab-btn.active { background: var(--primary); color: white; }
+
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+        .card { background: var(--card); padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .card h3 { margin-top: 0; color: var(--primary); }
+        
+        .badge { display: inline-block; background: #eef2ff; color: #4338ca; padding: 2px 8px; border-radius: 4px; font-size: 0.75rem; margin-right: 5px; }
+        .meta { font-size: 0.85rem; color: #6b7280; margin-top: 10px; }
+        
+        .loading { text-align: center; padding: 50px; font-style: italic; color: #6b7280; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>EduGraph Explorer</h1>
+        <button onclick="fetchData('courses')" class="tab-btn active">Refresh Data</button>
+    </header>
+
+    <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('courses', this)">Courses</button>
+        <button class="tab-btn" onclick="switchTab('students', this)">Students</button>
+        <button class="tab-btn" onclick="switchTab('tags', this)">Tags</button>
+    </div>
+
+    <div id="content-grid" class="grid">
+        <div class="loading">Connect your NestJS backend and refresh...</div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = 'http://localhost:3000'; // Change to your NestJS port
+
+    async function switchTab(type, btn) {
+        // UI logic
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        await fetchData(type);
+    }
+
+    async function fetchData(type) {
+        const grid = document.getElementById('content-grid');
+        grid.innerHTML = '<div class="loading">Fetching from backend...</div>';
+
+        try {
+            const response = await fetch(`${API_BASE}/${type}`);
+            const data = await response.json();
+            renderData(type, data);
+        } catch (error) {
+            grid.innerHTML = `<div class="loading" style="color:red">Error: Could not connect to API at ${API_BASE}</div>`;
+        }
+    }
+
+    function renderData(type, data) {
+        const grid = document.getElementById('content-grid');
+        grid.innerHTML = '';
+
+        if (data.length === 0) {
+            grid.innerHTML = '<div class="loading">No data found. Did you run the seeder?</div>';
+            return;
+        }
+
+        data.forEach(item => {
+            const card = document.createElement('div');
+            card.className = 'card';
+
+            if (type === 'courses') {
+                const tags = item.tags?.map(t => `<span class="badge">${t.name}</span>`).join('') || '';
+                const prereq = item.prerequisite ? `Prereq: ${item.prerequisite.title}` : 'No Prerequisite';
+                
+                card.innerHTML = `
+                    <h3>${item.title}</h3>
+                    <p>${item.Description}</p>
+                    <div>${tags}</div>
+                    <div class="meta">${prereq} • ${item.students?.length || 0} Students</div>
+                `;
+            } 
+            else if (type === 'students') {
+                card.innerHTML = `
+                    <h3>${item.firstName} ${item.lastName}</h3>
+                    <p>Enrolled in ${item.courses?.length || 0} courses</p>
+                    <div class="meta">Joined: ${new Date(item.createdAt).toLocaleDateString()}</div>
+                `;
+            }
+            else if (type === 'tags') {
+                card.innerHTML = `
+                    <h3># ${item.name}</h3>
+                    <p>Used in ${item.courses?.length || 0} courses</p>
+                `;
+            }
+
+            grid.appendChild(card);
+        });
+    }
+
+    // Load initial data
+    window.onload = () => fetchData('courses');
+</script>
+
+</body>
+</html>
